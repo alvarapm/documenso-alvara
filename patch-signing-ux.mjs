@@ -1,5 +1,5 @@
 // Our second change to Documenso (BL-140, Andrey 2026-12-10): the signing page closer to PandaDoc's, which owners find
-// easier (docs/research/pandadoc-signing-ux at the repo root). Six small changes to the built app, each found exactly:
+// easier (docs/research/pandadoc-signing-ux at the repo root). Seven small changes to the built app, each found exactly:
 //   1. client/assets/envelope-pdf-viewer-*.js: on the signing page (mode "sign") an EMPTY OPTIONAL field draws nothing
 //      inside its frame, where upstream writes the field's label ("Tax", "Exe", "FATCA reporting" on the W-9). A required
 //      field keeps its label, and every field still opens its dialog under its label; the label is also what the OS reads
@@ -23,6 +23,10 @@
 //      shows from the start, like PandaDoc's pointer, where upstream shows it only after Next Field is pressed. It moves
 //      to the next field as each is filled, and goes when none is left (envelope-signing-provider.tsx,
 //      `useState(false)` for showPendingFieldTooltip).
+//   7. server/hono/server/security-headers.js and server/assets/server-build-*.js: the signing pages may be framed only by
+//      our owner portal (FRAME_ANCESTORS), where upstream lets any site frame them (`frame-ancestors *` for the embed and
+//      the frameable /sign routes). The portal shows the W-9/ACH inside step 5 (embedded signing, BL-140); nobody else
+//      needs to frame them, and a page that frames a signing link could dress it up.
 // It refuses (exit 1, the image build fails) unless every rule finds exactly what it expects, so a Documenso update that
 // moves this code stops the build instead of shipping half-patched. Usage: node patch-signing-ux.mjs <the app's build dir>.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -36,6 +40,8 @@ const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); st
 walk(root);
 
 const ID = "[A-Za-z_$][\\w$]*";
+/** Who may frame a signing page: the owner portal (production domain and its Vercel address). */
+const FRAME_ANCESTORS = "'self' https://owner.alvarapm.com https://alvara-owner-dashboard.vercel.app";
 const RULES = [
   {
     name: "client: an empty optional field draws no label while signing",
@@ -65,6 +71,13 @@ const RULES = [
     re: /"one":\["1 Field Remaining"\],"other":\["#"," Fields Remaining"\]/g,
     to: '"one":["1 required field left"],"other":["#"," required fields left"]',
     want: 6,
+  },
+  {
+    name: "server: signing pages may be framed only by the owner portal",
+    file: /server\/(hono\/server\/security-headers\.js|assets\/server-build-[\w-]+\.js)$/,
+    re: /directives\.push\(`frame-ancestors \*`\);/g,
+    to: `directives.push(\`frame-ancestors ${FRAME_ANCESTORS}\`);`,
+    want: 2,
   },
   {
     name: "client: a field's frame is red while required and empty, grey while optional and empty",

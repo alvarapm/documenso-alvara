@@ -14,7 +14,7 @@ the built application inside the image and stops the build unless it finds exact
 | Patch | What it changes |
 |---|---|
 | [`patch-checkbox.mjs`](patch-checkbox.mjs) | A checkbox's square fills its field, so it lands on the box printed on a form. While signing, the square's outline takes the field frame's colour. |
-| [`patch-signing-ux.mjs`](patch-signing-ux.mjs) | The signing page: an empty optional field shows no label inside it; empty required fields are framed red and empty optional ones grey; the "Click to insert field" tip shows from the start; the signature dialog opens on Type; the page is light unless a signed-in user chose dark; the counter reads "N required fields left". |
+| [`patch-signing-ux.mjs`](patch-signing-ux.mjs) | The signing page: an empty optional field shows no label inside it; empty required fields are framed red and empty optional ones grey; the "Click to insert field" tip shows from the start; the signature dialog opens on Type; the page is light unless a signed-in user chose dark; the counter reads "N required fields left"; the signing pages may be framed only by our owner portal. |
 | [`patch-source-link.mjs`](patch-source-link.mjs) | The "Source code" link on every page, pointing here. |
 
 Each file's header says exactly which code it changes and why.
