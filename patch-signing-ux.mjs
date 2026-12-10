@@ -1,5 +1,5 @@
 // Our second change to Documenso (BL-140, Andrey 2026-12-10): the signing page closer to PandaDoc's, which owners find
-// easier (docs/research/pandadoc-signing-ux at the repo root). Seven small changes to the built app, each found exactly:
+// easier (docs/research/pandadoc-signing-ux at the repo root). Eight small changes to the built app, each found exactly:
 //   1. client/assets/envelope-pdf-viewer-*.js: on the signing page (mode "sign") an EMPTY OPTIONAL field draws nothing
 //      inside its frame, where upstream writes the field's label ("Tax", "Exe", "FATCA reporting" on the W-9). A required
 //      field keeps its label, and every field still opens its dialog under its label; the label is also what the OS reads
@@ -27,6 +27,8 @@
 //      our owner portal (FRAME_ANCESTORS), where upstream lets any site frame them (`frame-ancestors *` for the embed and
 //      the frameable /sign routes). The portal shows the W-9/ACH inside step 5 (embedded signing, BL-140); nobody else
 //      needs to frame them, and a page that frames a signing link could dress it up.
+//   8. client/assets/document-signing-page-view-v2-*.js: pressing that "Click to insert field" tip acts as pressing the
+//      field (Andrey, 10 Dec: on a phone the tip is what people press), where upstream's tip takes no click.
 // It refuses (exit 1, the image build fails) unless every rule finds exactly what it expects, so a Documenso update that
 // moves this code stops the build instead of shipping half-patched. Usage: node patch-signing-ux.mjs <the app's build dir>.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -86,6 +88,19 @@ const RULES = [
     // … `stroke:<style>?.borderColor??(<color>?<fn>(<color>).baseRing:"#e5e7eb")`
     re: new RegExp(`(\\((${ID}),${ID}\\)=>\\{const\\{pageWidth:${ID},pageHeight:${ID},mode:(${ID}),pageLayer:${ID},color:(${ID})\\}=[^]{0,400}?name:"field-rect"\\}\\);return ${ID}\\.setAttrs\\(\\{[^]{0,160}?stroke:${ID}\\?\\.borderColor\\?\\?)\\(\\4\\?(${ID})\\(\\4\\)\\.baseRing:"#e5e7eb"\\)`, "g"),
     to: '$1($3==="sign"&&!$2.inserted?($2.type==="SIGNATURE"||$2.fieldMeta?.required?"#ef4444":"#cbd5e1"):($4?$5($4).baseRing:"#e5e7eb"))',
+    want: 1,
+  },
+  {
+    name: "client: pressing the next-field tip acts as pressing the field",
+    file: /client\/assets\/document-signing-page-view-v2-[\w-]+\.js$/,
+    // The tip (EnvelopeFieldToolTip) is a Radix tooltip drawn beside the field, and upstream gives it no click, so a
+    // press on it does nothing. The field itself lives on the Konva canvas and opens on Konva's `pointerclick`, which
+    // Konva fires for a pointerdown and pointerup on the same shape. So a press on the tip sends that pair to the canvas
+    // at the centre of the field: the #field-tooltip box the component positions over the field (measured 10 Dec on our
+    // server: it opened the signature dialog exactly as a press on the field does). Mobile taps are clicks too.
+    // `<jsx>.jsxs(<Content>,{className:<variants>({color:<c>,className:<cn>(<cls>,"z-40")}),sideOffset:2,children:`
+    re: new RegExp(`(${ID}\\.jsxs\\(${ID},\\{className:${ID}\\(\\{color:${ID},className:${ID}\\(${ID},"z-40"\\)\\}\\),sideOffset:2,)children:`, "g"),
+    to: '$1style:{cursor:"pointer"},onClick:()=>{const tip=document.getElementById("field-tooltip"),canvas=tip?.parentElement?.querySelector(".konvajs-content");if(!tip||!canvas)return;const box=tip.getBoundingClientRect(),at={bubbles:!0,cancelable:!0,clientX:box.left+box.width/2,clientY:box.top+box.height/2,pointerId:1,pointerType:"mouse",isPrimary:!0};canvas.dispatchEvent(new PointerEvent("pointerdown",at));canvas.dispatchEvent(new PointerEvent("pointerup",at))},children:',
     want: 1,
   },
 ];
